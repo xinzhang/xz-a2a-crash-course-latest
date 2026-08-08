@@ -1,15 +1,14 @@
+import asyncio
+import logging
+
 from a2a.server.agent_execution import AgentExecutor, RequestContext
 from a2a.server.events import EventQueue
 from a2a.server.tasks import TaskUpdater
-from a2a.types import (
-    InternalError,
-    InvalidParamsError,
-    Part,
-    TextPart,
-    UnsupportedOperationError,
-)
-from a2a.utils.errors import ServerError
+from a2a.types import Part, Task, TaskState, TaskStatus
+from a2a.utils.errors import UnsupportedOperationError
 from agent import SchedulingAgent
+
+logger = logging.getLogger(__name__)
 
 
 class SchedulingAgentExecutor(AgentExecutor):
@@ -32,28 +31,45 @@ class SchedulingAgentExecutor(AgentExecutor):
 
         updater = TaskUpdater(event_queue, context.task_id, context.context_id)
         if not context.current_task:
-            await updater.submit()
-        await updater.start_work()
+            # a2a-sdk requires the first event for a new task to be a full
+            # Task, not a TaskStatusUpdateEvent (what updater.submit() sends).
+            await event_queue.enqueue_event(
+                Task(
+                    id=context.task_id,
+                    context_id=context.context_id,
+                    status=TaskStatus(state=TaskState.TASK_STATE_SUBMITTED),
+                    history=[context.message],
+                )
+            )
 
         if self._validate_request(context):
-            raise ServerError(error=InvalidParamsError())
+            await updater.failed(
+                message=updater.new_agent_message(
+                    [Part(text="Invalid request parameters.")]
+                )
+            )
+            return
+
+        await updater.start_work()
 
         query = context.get_user_input()
         try:
-            result = self.agent.invoke(query)
-            print(f"Final Result ===> {result}")
+            # CrewAI's invoke() is a blocking call; run it off the event loop
+            # so this async server can keep handling other requests.
+            result = await asyncio.to_thread(self.agent.invoke, query)
         except Exception as e:
-            print(f"Error invoking agent: {e}")
-            raise ServerError(error=InternalError()) from e
+            logger.error("Error invoking Nate's agent: %s", e, exc_info=True)
+            await updater.failed(
+                message=updater.new_agent_message([Part(text=str(e))])
+            )
+            return
 
-        parts = [Part(root=TextPart(text=result))]
-
-        await updater.add_artifact(parts)
+        await updater.add_artifact([Part(text=result)])
         await updater.complete()
 
     async def cancel(self, context: RequestContext, event_queue: EventQueue) -> None:
         """Handles task cancellation."""
-        raise ServerError(error=UnsupportedOperationError())
+        raise UnsupportedOperationError()
 
     def _validate_request(self, context: RequestContext) -> bool:
         """Validates the request context."""

@@ -3,21 +3,13 @@
 
 [project]
 name = "a2a-friend-scheduling"
-version = "0.1.0"
+version = "0.2.0"
 description = "A multi-agent system for scheduling pickleball games."
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [
-    # Shared ADK & A2A Dependencies
-    "google-adk>=1.2.1",
-    "a2a-sdk>=0.2.5",
-    "nest-asyncio>=1.6.0",
-    "python-dotenv",
-    "click",
-    "uvicorn",
-    "google-generativeai",
-    "httpx",
-
-    # Kaitlyn's agent dependencies (future)
-    # "langgraph"
+    "google-adk[a2a]>=2.6.3",
+    "litellm>=1.94.2,<1.95.0",
+    "httpx>=0.28.1",
+    "python-dotenv>=1.0.1",
 ]

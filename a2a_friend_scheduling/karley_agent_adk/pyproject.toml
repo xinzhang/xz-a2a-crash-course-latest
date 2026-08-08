@@ -1,11 +1,13 @@
 [project]
 name = "karley-scheduling-agent"
-version = "0.1.0"
+version = "0.2.0"
 description = "Karley's scheduling agent for the A2A project."
 requires-python = ">=3.10"
 dependencies = [
-    "a2a-sdk>=0.2.5",
-    "google-adk>=1.2.1",
-    "python-dotenv",
-    "uvicorn",
-] 
+    "google-adk[a2a]>=2.6.3",
+    "litellm>=1.94.2,<1.95.0",
+    "fastapi>=0.115.0",
+    "uvicorn>=0.34.3",
+    "sse-starlette>=2.1.3",
+    "python-dotenv>=1.0.1",
+]

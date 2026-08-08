@@ -1,13 +1,13 @@
 [project]
 name = "nate-scheduling-agent"
-version = "0.1.0"
+version = "0.2.0"
 description = "Nate's scheduling agent for the A2A project."
 requires-python = ">=3.10"
 dependencies = [
-    "a2a-sdk>=0.2.5",
-    "crewai[tools]>=0.126.0",
-    "pydantic",
-    "python-dotenv",
-    "uvicorn",
-    "google-generativeai",
-] 
+    "a2a-sdk[fastapi]>=1.1.2",
+    "crewai[tools]>=1.15.13",
+    "protobuf>=6.31.1",
+    "uvicorn>=0.34.3",
+    "pydantic>=2.10.6",
+    "python-dotenv>=1.0.1",
+]

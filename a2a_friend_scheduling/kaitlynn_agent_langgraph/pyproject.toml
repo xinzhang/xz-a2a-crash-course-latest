@@ -1,18 +1,19 @@
 [project]
 name = "a2a-kaitlyn-agent-langgraph"
-version = "0.1.0"
+version = "0.2.0"
 description = "Kaitlyn's LangGraph scheduling agent with A2A Protocol"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
-    "a2a-sdk>=0.2.5,<0.3.0",
+    "a2a-sdk[fastapi]>=1.1.2",
+    "protobuf>=6.31.1",
     "httpx>=0.28.1",
-    "langchain-google-genai>=2.0.10",
-    "langgraph>=0.3.18",
+    "langchain-openai>=1.4.2",
+    "langchain-core>=0.3.72",
+    "langgraph>=1.2.10",
     "pydantic>=2.10.6",
     "python-dotenv>=1.1.0",
     "uvicorn>=0.34.2",
-    "langchain-core",
 ]
 
 [tool.hatch.build.targets.wheel]

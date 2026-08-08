@@ -3,14 +3,8 @@ import logging
 from a2a.server.agent_execution import AgentExecutor, RequestContext
 from a2a.server.events import EventQueue
 from a2a.server.tasks import TaskUpdater
-from a2a.types import (
-    InternalError,
-    Part,
-    TaskState,
-    TextPart,
-    UnsupportedOperationError,
-)
-from a2a.utils.errors import ServerError
+from a2a.types import Part, Task, TaskState, TaskStatus
+from a2a.utils.errors import UnsupportedOperationError
 from app.agent import KaitlynAgent
 
 logging.basicConfig(level=logging.INFO)
@@ -35,7 +29,16 @@ class KaitlynAgentExecutor(AgentExecutor):
 
         updater = TaskUpdater(event_queue, context.task_id, context.context_id)
         if not context.current_task:
-            await updater.submit()
+            # a2a-sdk requires the first event for a new task to be a full
+            # Task, not a TaskStatusUpdateEvent (what updater.submit() sends).
+            await event_queue.enqueue_event(
+                Task(
+                    id=context.task_id,
+                    context_id=context.context_id,
+                    status=TaskStatus(state=TaskState.TASK_STATE_SUBMITTED),
+                    history=[context.message],
+                )
+            )
         await updater.start_work()
 
         query = context.get_user_input()
@@ -43,30 +46,31 @@ class KaitlynAgentExecutor(AgentExecutor):
             async for item in self.agent.stream(query, context.context_id):
                 is_task_complete = item["is_task_complete"]
                 require_user_input = item["require_user_input"]
-                parts = [Part(root=TextPart(text=item["content"]))]
+                parts = [Part(text=item["content"])]
 
                 if not is_task_complete and not require_user_input:
                     await updater.update_status(
-                        TaskState.working,
+                        TaskState.TASK_STATE_WORKING,
                         message=updater.new_agent_message(parts),
                     )
                 elif require_user_input:
                     await updater.update_status(
-                        TaskState.input_required,
+                        TaskState.TASK_STATE_INPUT_REQUIRED,
                         message=updater.new_agent_message(parts),
                     )
-                    break
+                    return
                 else:
                     await updater.add_artifact(
                         parts,
                         name="scheduling_result",
                     )
                     await updater.complete()
-                    break
-
+                    return
         except Exception as e:
-            logger.error(f"An error occurred while streaming the response: {e}")
-            raise ServerError(error=InternalError()) from e
+            logger.error("An error occurred while streaming the response: %s", e)
+            await updater.failed(
+                message=updater.new_agent_message([Part(text=str(e))])
+            )
 
     async def cancel(self, context: RequestContext, event_queue: EventQueue) -> None:
-        raise ServerError(error=UnsupportedOperationError())
+        raise UnsupportedOperationError()
